@@ -1,22 +1,12 @@
-# Contributing to Rememoir
+# Contributing
 
-Thank you for considering contributing to Rememoir — a quiet act of digital care.
+Thanks for helping. Rememoir stays small on purpose: please open an issue before a large change.
 
-## How to contribute
+1. Fork, then `git checkout -b feat/short-name`
+2. `pip install -e ".[dev]"`
+3. Add a test for any behaviour change. Tests must not use the network.
+4. `pytest && ruff check .`
+5. Update `CHANGELOG.md` under "Unreleased", then open a pull request.
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feat/your-idea`
-3. Make your changes + add tests if applicable
-4. Run tests: `pytest tests/`
-5. Submit a Pull Request
-
-## Code style
-
-- Follow PEP 8
-- Use type hints (Python ≥3.10)
-- Keep functions small and focused
-- Document public APIs with docstrings
-
-## Questions?
-
-Open an issue or reach out via the [Erabytse website](https://erabytse.github.io/).
+Style: type hints, docstrings on public methods, no new runtime dependency in the core.
+Security issues: please report privately through GitHub's "Report a vulnerability" (Security tab), not in a public issue.

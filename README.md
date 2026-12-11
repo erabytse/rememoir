@@ -1,78 +1,114 @@
 <div align="center">
-  <img width="800" height="700" alt="rememoir" src="https://github.com/user-attachments/assets/00902515-c371-448d-83b7-d5a3f58321b5" style="border-radius: 35%;" />
+  <img src="docs/rememoir.png" alt="Rememoir" width="180" />
+
+# Rememoir
+
+**Local-first memory for AI agents. One SQLite file. Nothing leaves your machine.**
+
+[![Tests](https://github.com/erabytse/rememoir/actions/workflows/test.yml/badge.svg)](https://github.com/erabytse/rememoir/actions/workflows/test.yml)
+![Python](https://img.shields.io/badge/python-3.10%E2%80%933.13-blue)
+![Dependencies](https://img.shields.io/badge/core%20dependencies-0-brightgreen)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
 </div>
 
-#
-
-> *Not every memory deserves to be kept. But those that do — deserve to be understood.*
-
-**Rememoir** is a local-first, human-centered cognitive memory system for offline AI agents.  
-It enables your agent to remember conversations, learn from feedback, and collaborate with you — **without ever sending your data to the cloud**.
-
-Built for [UAssistant](https://github.com/erabytse/uassistant) and any local LLM agent.
-
-- ✅ **100% offline** — no internet required  
-- ✅ **Semantic + contextual recall** — finds relevant memories by meaning, not just keywords  
-- ✅ **Feedback-aware learning** — adapts based on your corrections and preferences  
-- ✅ **Lightweight & embeddable** — powered by [LanceDB](https://lancedb.com), zero external dependencies  
-- ✅ **Open source (MIT License)** — inspect, modify, redistribute freely  
-- ✅ **Part of the [Erabytse](https://erabytse.github.io/) ecosystem** — tools for intentional digital care  
-
----
-
-# Quick Start
-
-## Install:
-
-```bash
-pip install erabytse-rememoir
-```
-
-## Use in your agent:
+Rememoir gives a local assistant (Ollama, llama.cpp, LM Studio…) a memory it can **search by meaning, filter by facts, and truly forget**. It was built for [UBRAAHA](https://github.com/erabytse/ubraaha), a private family assistant, and is usable by any Python agent.
 
 ```python
-from erabytse_rememoir import RememoirDB
+from erabytse_rememoir import Memory, OllamaEmbedder
 
-# Initialize memory for a user (isolated by user_id)
-memory = RememoirDB(user_id="alice")
+mem = Memory("family.db", embedder=OllamaEmbedder("bge-m3"))   # embedder is optional
 
-# Add a memory episode
-memory.add("I prefer short answers in German.")
+mem.add("Beach day in Sardinia, the kids built a huge sandcastle",
+        kind="photo", people=["Léo", "Sara"], tags=["holidays"],
+        occurred_at="2016-07-14", meta={"path": "photos/2016/IMG_0042.jpg"})
 
-# Recall contextually
-results = memory.search("How should you answer me?")
-print(results[0].content)
-# → "I prefer short answers in German."
+hits = mem.search("sandcastle at the sea",            # meaning (vectors) + words (BM25)
+                  kind="photo", people_any=["Leo"],   # facts (SQL filters, accent-insensitive)
+                  since="2016", until="2016")
+print(hits[0].record.meta["path"], hits[0].matched_by)   # photos/2016/IMG_0042.jpg ['keyword', 'vector']
 ```
 
+## Why Rememoir
 
-## Philosophy
+| Need | What Rememoir does |
+|---|---|
+| "Photos of the kids **from 2016**" | Structured filters (`people_any`, `since/until`, `kind`, `tags`) run in SQL *before* ranking. Vector stores alone are bad at this. |
+| "That bill about **electricity**" | Hybrid search: SQLite FTS5 (BM25, accent-insensitive) fused with cosine similarity via Reciprocal Rank Fusion. |
+| Works when the model server is down | Keyword search needs no embedder. If Ollama is unreachable, memories are still stored; `reindex()` fills the vectors later. |
+| "Forget this" | `forget()` is a hard delete with SQLite `secure_delete`. `expires_at` + `prune()` for memories that should not last. |
+| Learn from feedback | `reinforce(id, +1 / -1)` adjusts an importance score that nudges ranking. Simple, explainable. |
+| Several people, one server | `namespace` per person or audience (`family`, `parents`, `alice`…), enforced with bound SQL parameters. |
+| Own your data | One `.db` file you can copy, back up, open with any SQLite tool, export to JSONL. |
 
-Rememoir is not a database. It’s a memory companion — designed to forget what’s noise, keep what matters, and always stay under your control.
+## Install
 
-In a world of surveillance, data extraction, and opaque AI, Rememoir offers a quiet alternative:
-an intelligent memory that belongs to you, learns from you, and never betrays you.
+```bash
+pip install erabytse-rememoir            # core: standard library only
+pip install "erabytse-rememoir[fast]"    # + numpy: required in practice as soon as you use an embedder
+pip install "erabytse-rememoir[st]"      # + in-process sentence-transformers (pulls PyTorch)
+```
 
-It embodies Erabytse’s core principle:
+Semantic search through Ollama needs no extra package: `ollama pull bge-m3` (multilingual) once, then pass `OllamaEmbedder("bge-m3")`.
 
-Technology should serve attention, not exploit it.
+## API in one screen
 
+```python
+mem = Memory(path, embedder=None)
 
+rid = mem.add(content, kind="note", namespace="default", title="", tags=[], people=[],
+              source="user", occurred_at=None, expires_at=None, importance=0.0, meta={})
+mem.add_many([{...}, {...}])                  # one transaction, batched embeddings
+mem.update(rid, content=..., tags=..., meta={...})   # meta is merged
+mem.get(rid) / mem.get_many([ids])
 
-## Integration
+mem.search(query="", limit=10, offset=0, min_similarity=None,
+           namespace=None, namespaces=None, kind=None, kinds=None,
+           tags_all=None, tags_any=None, people_all=None, people_any=None,
+           since=None, until=None, source=None)     # -> [Hit(record, score, matched_by)]
+mem.count(**filters) / mem.facets(**filters)        # counts by year, kind, tag, person
 
-See examples/integrate_with_uassistant.py for a full walkthrough with UAssistant.
+mem.reinforce(rid, delta)                    # feedback, importance clamped to [-5, 5]
+mem.forget(rid) / mem.forget_where(**filters) / mem.prune()
+mem.reindex(force=False)                     # after changing embedding model
+mem.export_jsonl(path) / mem.import_jsonl(path) / mem.stats()
+```
 
-Rememoir works seamlessly with:
+Dates accept `"2016"`, `"2016-07"`, `"2016-07-14"`, full ISO 8601, `date` or `datetime`. `until="2016"` means *through 31 Dec 2016*.
 
-- Local LLMs (Ollama, LM Studio, llama.cpp…)
-- RAG systems
-- Voice or text-based agents
-- Personal productivity tools
+With a query, results are ranked by relevance. With an empty query, `search()` lists the filtered memories, newest first (a gallery, a list of bills…).
+
+## Command line
+
+```bash
+rememoir --db family.db add "Facture EDF janvier 145 EUR" --kind invoice --tag edf --date 2024-01-15
+rememoir --db family.db search "électricité" --kind invoice
+rememoir --db family.db --ollama-model bge-m3 reindex
+rememoir --db family.db stats
+```
+
+## Honest limits
+
+- **Scale**: vectors are scanned brute-force. Without numpy this is only usable up to a few thousand memories. Measured on a 2-core cloud VM with numpy: 20,000 memories × 1024 dimensions → ~75 ms per hybrid search, plus the time your embedder takes for the query. Scanning is linear: expect roughly 0.4 s and 400 MB of RAM at 100k memories of 1024 dimensions. Beyond that, use a dedicated vector index.
+- **Encryption at rest is not built in.** Use full-disk encryption (LUKS, BitLocker, FileVault) on the machine holding the `.db` file.
+- **Not a multi-tenant security boundary.** Namespaces isolate queries correctly, but anyone with access to the file can read it.
+- **Vector search always has a nearest neighbour.** Pass `min_similarity` (model-dependent, e.g. `0.45` for `bge-m3`) when irrelevant results matter.
+- **Concurrency**: one process, many threads (SQLite WAL + a lock). Not designed for many writer processes.
+- Pre-1.0: the API may still change. Breaking changes are listed in the [changelog](CHANGELOG.md).
+
+## Upgrading from 0.1.x
+
+0.1.x used LanceDB + sentence-transformers. `RememoirDB(user_id=...)` still works (deprecated, maps `user_id` to a namespace) but the old LanceDB data is not migrated automatically. See [docs/MIGRATION.md](docs/MIGRATION.md).
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest            # no network, no model download: tests use a deterministic HashEmbedder
+ruff check .
+```
+
+Architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT © [Erabytse](https://erabytse.github.io/) 
-Part of a quiet rebellion against digital waste.
-
-<img src="rememoir.png" alt="rememoir" width="250" height="250" style="border-radius: 35%; display: block; margin: 0 auto">
+MIT © Erabytse

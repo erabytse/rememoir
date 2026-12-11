@@ -35,3 +35,9 @@ build/
 
 # Data (ne jamais versionner les données utilisateurs)
 data/
+# Rememoir databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+*.jsonl
