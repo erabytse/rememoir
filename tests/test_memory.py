@@ -193,3 +193,15 @@ def test_cli(tmp_path, capsys):
     assert data[0]["kind"] == "invoice"
     cli_main(["--db", db, "stats"])
     assert json.loads(capsys.readouterr().out)["records"] == 1
+
+
+def test_core_imports_with_standard_library_only():
+    """The README promises zero core dependencies: import with site-packages disabled."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    src = str(Path(__file__).resolve().parent.parent / "src")
+    code = f"import sys; sys.path.insert(0, {src!r}); import erabytse_rememoir"
+    result = subprocess.run([sys.executable, "-S", "-I", "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

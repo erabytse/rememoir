@@ -23,7 +23,6 @@ from array import array
 from collections.abc import Iterable, Iterator, Sequence
 from typing import Any
 
-from typing_extensions import Self
 
 from ._util import (
     DateLike,
@@ -140,7 +139,7 @@ class Memory:
         with self._lock:
             self._conn.close()
 
-    def __enter__(self) -> Self:
+    def __enter__(self) -> Memory:
         return self
 
     def __exit__(self, *exc: object) -> None:
