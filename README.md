@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/rememoir.png" alt="Rememoir" width="180" />
+  <img src="https://raw.githubusercontent.com/erabytse/rememoir/main/docs/rememoir.png" alt="Rememoir" width="180" />
 
 # Rememoir
 
@@ -93,11 +93,11 @@ rememoir --db family.db stats
 - **Not a multi-tenant security boundary.** Namespaces isolate queries correctly, but anyone with access to the file can read it.
 - **Vector search always has a nearest neighbour.** Pass `min_similarity` (model-dependent, e.g. `0.45` for `bge-m3`) when irrelevant results matter.
 - **Concurrency**: one process, many threads (SQLite WAL + a lock). Not designed for many writer processes.
-- Pre-1.0: the API may still change. Breaking changes are listed in the [changelog](CHANGELOG.md).
+- Pre-1.0: the API may still change. Breaking changes are listed in the [changelog](https://github.com/erabytse/rememoir/blob/main/CHANGELOG.md).
 
 ## Upgrading from 0.1.x
 
-0.1.x used LanceDB + sentence-transformers. `RememoirDB(user_id=...)` still works (deprecated, maps `user_id` to a namespace) but the old LanceDB data is not migrated automatically. See [docs/MIGRATION.md](docs/MIGRATION.md).
+0.1.x used LanceDB + sentence-transformers. `RememoirDB(user_id=...)` still works (deprecated, maps `user_id` to a namespace) but the old LanceDB data is not migrated automatically. See [docs/MIGRATION.md](https://github.com/erabytse/rememoir/blob/main/docs/MIGRATION.md).
 
 ## Development
 
@@ -107,7 +107,7 @@ pytest            # no network, no model download: tests use a deterministic Has
 ruff check .
 ```
 
-Architecture notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+Architecture notes: [docs/ARCHITECTURE.md](https://github.com/erabytse/rememoir/blob/main/docs/ARCHITECTURE.md). Contributions: [CONTRIBUTING.md](https://github.com/erabytse/rememoir/blob/main/CONTRIBUTING.md).
 
 ## License
 

@@ -20,7 +20,10 @@ import sqlite3
 import threading
 import uuid
 from array import array
-from typing import Any, Dict, Iterable, Iterator, List, Optional, Sequence, Tuple
+from collections.abc import Iterable, Iterator, Sequence
+from typing import Any
+
+from typing_extensions import Self
 
 from ._util import (
     DateLike,
@@ -99,7 +102,7 @@ def _pack(vec: Sequence[float]) -> bytes:
     return array("f", vec).tobytes()
 
 
-def _unpack(blob: bytes) -> List[float]:
+def _unpack(blob: bytes) -> list[float]:
     a = array("f")
     a.frombytes(blob)
     return a.tolist()
@@ -112,7 +115,7 @@ class Memory:
     >>> mem = Memory("family.db", embedder=OllamaEmbedder("bge-m3"))  # + semantic recall
     """
 
-    def __init__(self, path: str = "rememoir.db", embedder: Optional[Embedder] = None) -> None:
+    def __init__(self, path: str = "rememoir.db", embedder: Embedder | None = None) -> None:
         if path != ":memory:":
             parent = os.path.dirname(os.path.abspath(path))
             os.makedirs(parent, exist_ok=True)
@@ -130,17 +133,17 @@ class Memory:
         self._conn.executescript(_SCHEMA)
         self._set_meta("schema_version", str(SCHEMA_VERSION))
         self._generation = 0
-        self._vcache: Optional[Tuple[int, str, List[str], Any]] = None
+        self._vcache: tuple[int, str, list[str], Any] | None = None
 
     # ------------------------------------------------------------------ plumbing
     def close(self) -> None:
         with self._lock:
             self._conn.close()
 
-    def __enter__(self) -> "Memory":
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *exc: Any) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
     def _set_meta(self, key: str, value: str) -> None:
@@ -150,7 +153,7 @@ class Memory:
             (key, value),
         )
 
-    def _tx(self) -> "_Tx":
+    def _tx(self) -> _Tx:
         return _Tx(self)
 
     @staticmethod
@@ -176,7 +179,7 @@ class Memory:
     def _embed_text(title: str, content: str) -> str:
         return f"{title}\n{content}".strip()
 
-    def _write_indexes(self, rec_id: str, title: str, content: str, tags: List[str], people: List[str]) -> None:
+    def _write_indexes(self, rec_id: str, title: str, content: str, tags: list[str], people: list[str]) -> None:
         c = self._conn
         c.execute("DELETE FROM record_tags WHERE record_id = ?", (rec_id,))
         c.execute("DELETE FROM record_people WHERE record_id = ?", (rec_id,))
@@ -194,7 +197,7 @@ class Memory:
             (rec_id, title, content, " ".join(tags + people)),
         )
 
-    def _store_vectors(self, items: List[Tuple[str, str]]) -> int:
+    def _store_vectors(self, items: list[tuple[str, str]]) -> int:
         """items: (record_id, text). Never raises: a memory is kept even if embedding fails."""
         if not self.embedder or not items:
             return 0
@@ -206,7 +209,7 @@ class Memory:
         self._conn.executemany(
             "INSERT INTO vectors(record_id, model, dim, vec) VALUES (?, ?, ?, ?) "
             "ON CONFLICT(record_id) DO UPDATE SET model=excluded.model, dim=excluded.dim, vec=excluded.vec",
-            [(rid, self.embedder.name, len(v), _pack(v)) for (rid, _), v in zip(items, vectors)],
+            [(rid, self.embedder.name, len(v), _pack(v)) for (rid, _), v in zip(items, vectors, strict=True)],
         )
         return len(vectors)
 
@@ -218,30 +221,30 @@ class Memory:
         kind: str = "note",
         namespace: str = "default",
         title: str = "",
-        tags: Optional[Iterable[str]] = None,
-        people: Optional[Iterable[str]] = None,
+        tags: Iterable[str] | None = None,
+        people: Iterable[str] | None = None,
         source: str = "user",
         occurred_at: DateLike = None,
         expires_at: DateLike = None,
         importance: float = 0.0,
-        meta: Optional[Dict[str, Any]] = None,
-        id: Optional[str] = None,
+        meta: dict[str, Any] | None = None,
+        id: str | None = None,
     ) -> str:
         """Store one memory and return its id."""
         return self.add_many(
             [
-                dict(
-                    content=content, kind=kind, namespace=namespace, title=title, tags=tags,
-                    people=people, source=source, occurred_at=occurred_at, expires_at=expires_at,
-                    importance=importance, meta=meta, id=id,
-                )
+                {
+                    "content": content, "kind": kind, "namespace": namespace, "title": title, "tags": tags,
+                    "people": people, "source": source, "occurred_at": occurred_at, "expires_at": expires_at,
+                    "importance": importance, "meta": meta, "id": id,
+                }
             ]
         )[0]
 
-    def add_many(self, items: Iterable[Dict[str, Any]]) -> List[str]:
+    def add_many(self, items: Iterable[dict[str, Any]]) -> list[str]:
         """Bulk insert (one transaction, batched embeddings). Each item takes add()'s arguments."""
-        ids: List[str] = []
-        to_embed: List[Tuple[str, str]] = []
+        ids: list[str] = []
+        to_embed: list[tuple[str, str]] = []
         with self._lock, self._tx():
             for it in items:
                 content = str(it.get("content") or "").strip()
@@ -379,14 +382,14 @@ class Memory:
         return done
 
     # ------------------------------------------------------------------ read API
-    def get(self, rec_id: str) -> Optional[Record]:
+    def get(self, rec_id: str) -> Record | None:
         row = self._conn.execute(f"SELECT {_COLUMNS} FROM records WHERE id = ?", (rec_id,)).fetchone()
         return self._row_to_record(row) if row else None
 
-    def get_many(self, ids: Sequence[str]) -> List[Record]:
+    def get_many(self, ids: Sequence[str]) -> list[Record]:
         if not ids:
             return []
-        found: Dict[str, Record] = {}
+        found: dict[str, Record] = {}
         for i in range(0, len(ids), 500):
             chunk = list(ids[i : i + 500])
             q = f"SELECT {_COLUMNS} FROM records WHERE id IN ({','.join('?' * len(chunk))})"
@@ -396,19 +399,19 @@ class Memory:
 
     def _where(
         self,
-        namespace: Optional[str] = None,
-        namespaces: Optional[Sequence[str]] = None,
-        kind: Optional[str] = None,
-        kinds: Optional[Sequence[str]] = None,
-        tags_all: Optional[Sequence[str]] = None,
-        tags_any: Optional[Sequence[str]] = None,
-        people_all: Optional[Sequence[str]] = None,
-        people_any: Optional[Sequence[str]] = None,
+        namespace: str | None = None,
+        namespaces: Sequence[str] | None = None,
+        kind: str | None = None,
+        kinds: Sequence[str] | None = None,
+        tags_all: Sequence[str] | None = None,
+        tags_any: Sequence[str] | None = None,
+        people_all: Sequence[str] | None = None,
+        people_any: Sequence[str] | None = None,
         since: DateLike = None,
         until: DateLike = None,
-        source: Optional[str] = None,
+        source: str | None = None,
         include_expired: bool = False,
-    ) -> Tuple[str, List[Any]]:
+    ) -> tuple[str, list[Any]]:
         clauses, params = ["1=1"], []  # type: Tuple[List[str], List[Any]]
         ns = list(namespaces or []) + ([namespace] if namespace else [])
         if ns:
@@ -448,7 +451,7 @@ class Memory:
             params.append(now_iso())
         return " AND ".join(clauses), params
 
-    def _vector_matrix(self, model: str) -> Tuple[List[str], Any]:
+    def _vector_matrix(self, model: str) -> tuple[list[str], Any]:
         """Cache all vectors of one model; invalidated by any write."""
         if self._vcache and self._vcache[0] == self._generation and self._vcache[1] == model:
             return self._vcache[2], self._vcache[3]
@@ -472,9 +475,9 @@ class Memory:
         *,
         limit: int = 10,
         offset: int = 0,
-        min_similarity: Optional[float] = None,
+        min_similarity: float | None = None,
         **filters: Any,
-    ) -> List[Hit]:
+    ) -> list[Hit]:
         """Hybrid search. Filters (namespace(s), kind(s), tags_all/any, people_all/any,
         since/until, source) restrict the candidates first; then keyword (FTS5/BM25)
         and vector (cosine) rankings are fused with RRF, nudged by importance.
@@ -485,7 +488,7 @@ class Memory:
         query = (query or "").strip()
         pool = max((limit + offset) * 5, 50)
         with self._lock:
-            ranks: Dict[str, Dict[str, int]] = {}
+            ranks: dict[str, dict[str, int]] = {}
             match = fts_query(query) if query else None
             if match:
                 rows = self._conn.execute(
@@ -535,27 +538,25 @@ class Memory:
             q = _np.asarray(qvec, dtype=_np.float32)
             q = q / (_np.linalg.norm(q) or 1.0)
             sims = mat[rows] @ q
-            scored = sorted(zip(rows, sims.tolist()), key=lambda x: x[1], reverse=True)
+            scored = sorted(zip(rows, sims.tolist(), strict=True), key=lambda x: x[1], reverse=True)
         else:
             qn = math.sqrt(sum(x * x for x in qvec)) or 1.0
             q = [x / qn for x in qvec]
-            scored = sorted(((i, sum(a * b for a, b in zip(mat[i], q))) for i in rows),
+            scored = sorted(((i, sum(a * b for a, b in zip(mat[i], q, strict=True))) for i in rows),
                             key=lambda x: x[1], reverse=True)
-        rank = 0
-        for i, sim in scored[:pool]:
+        for rank, (i, sim) in enumerate(scored[:pool]):
             if min_similarity is not None and sim < min_similarity:
                 break
             ranks.setdefault(ids[i], {})["vector"] = rank
-            rank += 1
 
     def count(self, **filters: Any) -> int:
         where, params = self._where(**filters)
         return self._conn.execute(f"SELECT COUNT(*) FROM records r WHERE {where}", params).fetchone()[0]
 
-    def facets(self, **filters: Any) -> Dict[str, Dict[str, int]]:
+    def facets(self, **filters: Any) -> dict[str, dict[str, int]]:
         """Counts by year, kind, tag and person for the filtered set (for UIs)."""
         where, params = self._where(**filters)
-        out: Dict[str, Dict[str, int]] = {}
+        out: dict[str, dict[str, int]] = {}
         q = {
             "years": f"SELECT substr(r.occurred_at,1,4) k, COUNT(*) FROM records r WHERE {where} AND r.occurred_at IS NOT NULL GROUP BY k ORDER BY k DESC",
             "kinds": f"SELECT r.kind k, COUNT(*) FROM records r WHERE {where} GROUP BY k ORDER BY 2 DESC",
@@ -595,7 +596,7 @@ class Memory:
                 items.append(d)
         return len(self.add_many(items)) if items else 0
 
-    def stats(self) -> Dict[str, Any]:
+    def stats(self) -> dict[str, Any]:
         c = self._conn
         total = c.execute("SELECT COUNT(*) FROM records").fetchone()[0]
         model = self.embedder.name if self.embedder else None

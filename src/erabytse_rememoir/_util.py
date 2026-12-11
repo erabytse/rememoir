@@ -5,23 +5,16 @@ from __future__ import annotations
 import calendar
 import re
 import unicodedata
+from collections.abc import Iterable
 from datetime import date, datetime, timezone
-from typing import Iterable, List, Optional, Union
 
-DateLike = Union[str, date, datetime, None]
+DateLike = str | date | datetime | None
 
 _WORD = re.compile(r"\w+", re.UNICODE)
 
 # Minimal FR/EN/DE stop-words: they would make OR-queries match everything.
 STOPWORDS = frozenset(
-    """
-    a au aux avec ce ces cet cette dans de des du elle en est et eu il ils je la le les leur lui ma
-    mais me mes moi mon ne nos notre nous on ou par pas pour qu que qui sa se ses son sur ta te tes
-    toi ton tu un une vos votre vous y l d j m n s t c qu est-ce quoi quel quelle quels quelles
-    combien comment montre montrer moi affiche afficher trouve trouver cherche chercher donne
-    the of and or to in on for with is are was were be an at by from this that it my me show find
-    der die das und oder ist ein eine zu im mit von den dem
-    """.split()
+    ["a", "au", "aux", "avec", "ce", "ces", "cet", "cette", "dans", "de", "des", "du", "elle", "en", "est", "et", "eu", "il", "ils", "je", "la", "le", "les", "leur", "lui", "ma", "mais", "me", "mes", "moi", "mon", "ne", "nos", "notre", "nous", "on", "ou", "par", "pas", "pour", "qu", "que", "qui", "sa", "se", "ses", "son", "sur", "ta", "te", "tes", "toi", "ton", "tu", "un", "une", "vos", "votre", "vous", "y", "l", "d", "j", "m", "n", "s", "t", "c", "qu", "est-ce", "quoi", "quel", "quelle", "quels", "quelles", "combien", "comment", "montre", "montrer", "moi", "affiche", "afficher", "trouve", "trouver", "cherche", "chercher", "donne", "the", "of", "and", "or", "to", "in", "on", "for", "with", "is", "are", "was", "were", "be", "an", "at", "by", "from", "this", "that", "it", "my", "me", "show", "find", "der", "die", "das", "und", "oder", "ist", "ein", "eine", "zu", "im", "mit", "von", "den", "dem"]
 )
 
 
@@ -32,16 +25,16 @@ def norm_key(text: str) -> str:
 
 
 def now_iso() -> str:
-    return datetime.now().replace(microsecond=0).isoformat()
+    return datetime.now().replace(microsecond=0).isoformat()  # noqa: DTZ005 - naive local time by design
 
 
-def _parse(value: DateLike) -> Optional[datetime]:
+def _parse(value: DateLike) -> datetime | None:
     if value is None or value == "":
         return None
     if isinstance(value, datetime):
         dt = value
     elif isinstance(value, date):
-        dt = datetime(value.year, value.month, value.day)
+        dt = datetime(value.year, value.month, value.day)  # noqa: DTZ001 - naive local time by design
     else:
         s = str(value).strip().replace("Z", "+00:00")
         if re.fullmatch(r"\d{4}", s):
@@ -57,16 +50,16 @@ def _parse(value: DateLike) -> Optional[datetime]:
     return dt.replace(microsecond=0)
 
 
-def to_iso(value: DateLike) -> Optional[str]:
+def to_iso(value: DateLike) -> str | None:
     dt = _parse(value)
     return dt.isoformat() if dt else None
 
 
-def period_start(value: DateLike) -> Optional[str]:
+def period_start(value: DateLike) -> str | None:
     return to_iso(value)
 
 
-def period_end(value: DateLike) -> Optional[str]:
+def period_end(value: DateLike) -> str | None:
     """Inclusive end of a period: '2016' -> 2016-12-31T23:59:59, '2016-02' -> 2016-02-29T23:59:59."""
     if value is None or value == "":
         return None
@@ -84,7 +77,7 @@ def period_end(value: DateLike) -> Optional[str]:
     return to_iso(value)
 
 
-def clean_labels(values: Optional[Iterable[str]]) -> List[str]:
+def clean_labels(values: Iterable[str] | None) -> list[str]:
     """Deduplicate labels (case/accent-insensitive) while keeping the first spelling."""
     seen, out = set(), []
     for v in values or []:
@@ -102,7 +95,7 @@ def _light_stem(token: str) -> str:
     return token
 
 
-def fts_query(text: str) -> Optional[str]:
+def fts_query(text: str) -> str | None:
     """Turn free text into a safe FTS5 OR-query of quoted prefix terms (no injection)."""
     terms = []
     for tok in _WORD.findall(norm_key(text)):

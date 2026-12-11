@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from typing import List, Optional
 
 from . import __version__
 from .core import Memory
@@ -22,7 +21,7 @@ def _mem(args) -> Memory:
     return Memory(args.db, embedder=emb)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="rememoir", description="Local-first memory for AI agents")
     p.add_argument("--version", action="version", version=f"rememoir {__version__}")
     p.add_argument("--db", default="rememoir.db", help="SQLite file (default: rememoir.db)")

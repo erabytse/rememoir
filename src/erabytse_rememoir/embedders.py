@@ -15,7 +15,8 @@ import math
 import re
 import urllib.error
 import urllib.request
-from typing import List, Protocol, Sequence, runtime_checkable
+from collections.abc import Sequence
+from typing import Protocol, runtime_checkable
 
 
 class EmbedderError(RuntimeError):
@@ -26,7 +27,7 @@ class EmbedderError(RuntimeError):
 class Embedder(Protocol):
     name: str
 
-    def embed(self, texts: Sequence[str]) -> List[List[float]]: ...
+    def embed(self, texts: Sequence[str]) -> list[list[float]]: ...
 
 
 class OllamaEmbedder:
@@ -52,8 +53,8 @@ class OllamaEmbedder:
         self.batch_size = batch_size
         self.name = f"ollama:{model}"
 
-    def embed(self, texts: Sequence[str]) -> List[List[float]]:
-        out: List[List[float]] = []
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        out: list[list[float]] = []
         for i in range(0, len(texts), self.batch_size):
             chunk = list(texts[i : i + self.batch_size])
             payload = json.dumps({"model": self.model, "input": chunk}).encode()
@@ -91,7 +92,7 @@ class SentenceTransformerEmbedder:
         self._model = SentenceTransformer(model)
         self.name = f"st:{model}"
 
-    def embed(self, texts: Sequence[str]) -> List[List[float]]:  # pragma: no cover
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:  # pragma: no cover
         return [list(map(float, v)) for v in self._model.encode(list(texts))]
 
 
@@ -109,7 +110,7 @@ class HashEmbedder:
         self.dim = dim
         self.name = f"hash:{dim}"
 
-    def embed(self, texts: Sequence[str]) -> List[List[float]]:
+    def embed(self, texts: Sequence[str]) -> list[list[float]]:
         out = []
         for text in texts:
             vec = [0.0] * self.dim

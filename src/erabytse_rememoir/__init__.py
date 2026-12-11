@@ -9,7 +9,15 @@ from .models import Hit, Record
 __version__ = "0.2.0"
 
 __all__ = [
-    "Memory", "Record", "Hit",
-    "Embedder", "EmbedderError", "OllamaEmbedder", "SentenceTransformerEmbedder", "HashEmbedder",
-    "RememoirDB", "norm_key", "__version__",
+    "Embedder",
+    "EmbedderError",
+    "HashEmbedder",
+    "Hit",
+    "Memory",
+    "OllamaEmbedder",
+    "Record",
+    "RememoirDB",
+    "SentenceTransformerEmbedder",
+    "__version__",
+    "norm_key",
 ]

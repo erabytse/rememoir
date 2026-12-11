@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
 @dataclass
@@ -19,17 +19,17 @@ class Record:
     kind: str
     content: str
     title: str = ""
-    tags: List[str] = field(default_factory=list)
-    people: List[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
+    people: list[str] = field(default_factory=list)
     source: str = "user"
-    occurred_at: Optional[str] = None  # when the thing happened (ISO 8601)
+    occurred_at: str | None = None  # when the thing happened (ISO 8601)
     created_at: str = ""
     updated_at: str = ""
-    expires_at: Optional[str] = None
+    expires_at: str | None = None
     importance: float = 0.0  # moved by reinforce(); used as a ranking boost
-    meta: Dict[str, Any] = field(default_factory=dict)
+    meta: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "namespace": self.namespace,
@@ -54,7 +54,7 @@ class Hit:
 
     record: Record
     score: float
-    matched_by: List[str] = field(default_factory=list)  # "keyword", "vector", "filter"
+    matched_by: list[str] = field(default_factory=list)  # "keyword", "vector", "filter"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {"score": self.score, "matched_by": list(self.matched_by), **self.record.to_dict()}
